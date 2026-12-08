@@ -208,6 +208,7 @@ func main() {
 		inittrace.active = true
 	}
 
+	//NOTE:: run inits of your packages
 	doInit(runtime_inittasks) // Must be before defer.
 
 	// Defer unlock so that runtime.Goexit during init does the unlock too.
@@ -218,6 +219,7 @@ func main() {
 		}
 	}()
 
+	//NOTE:: Enable GC
 	gcenable()
 	defaultGOMAXPROCSUpdateEnable() // don't STW before runtime initialized.
 
@@ -302,6 +304,7 @@ func main() {
 		}
 		return
 	}
+	//NOTE:: this is the main() of user code
 	fn := main_main // make an indirect call, as the linker doesn't know the address of the main package when laying down the runtime
 	fn()
 
@@ -880,6 +883,8 @@ func schedinit() {
 	sched.maxmcount = 10000
 	crashFD.Store(^uintptr(0))
 
+	//NOTE:: GC: stop the world
+
 	// The world starts stopped.
 	worldStopped()
 
@@ -893,8 +898,12 @@ func schedinit() {
 	randinit() // must run before mallocinit, AlgInit, mcommoninit
 	mallocinit()
 	cpuinit(godebug) // must run before AlgInit
-	maps.AlgInit()   // maps, hash, rand must not be used before this call
+	//NOTE:: alg stands for algorithm, and this is the AES enabling/using
+	// and this is used for hashing for the maps keys
+	maps.AlgInit() // maps, hash, rand must not be used before this call
+	//NOTE:: start the main thread
 	mcommoninit(gp.m, -1)
+	//NOTE:: init modules
 	modulesinit()   // provides activeModules
 	typelinksinit() // uses maps, activeModules
 	itabsinit()     // uses activeModules
@@ -903,6 +912,7 @@ func schedinit() {
 	sigsave(&gp.m.sigmask)
 	initSigmask = gp.m.sigmask
 
+	//NOTE:: Go Args, Go Env, and Secure
 	goargs()
 	goenvs()
 	secure()
@@ -913,6 +923,7 @@ func schedinit() {
 		parseRuntimeDebugVars(gogetenv("GODEBUG"))
 	}
 	finishDebugVarsSetup()
+	//NOTE:: start the GC
 	gcinit()
 
 	// Allocate stack space that can be used when crashing due to bad stack
@@ -935,6 +946,7 @@ func schedinit() {
 
 	lock(&sched.lock)
 	sched.lastpoll.Store(nanotime())
+	//NOTE:: here we start counting the cpu cores and create Ps
 	var procs int32
 	if n, err := strconv.ParseInt(gogetenv("GOMAXPROCS"), 10, 32); err == nil && n > 0 {
 		procs = int32(n)
@@ -1291,7 +1303,6 @@ var casgstatusAlwaysTrack = false
 // and casfrom_Gscanstatus instead.
 // casgstatus will loop if the g->atomicstatus is in a Gscan status until the routine that
 // put it in the Gscan state is finished.
-// NOTE:: understand this go:nosplit
 //
 //go:nosplit
 func casgstatus(gp *g, oldval, newval uint32) {
@@ -4541,7 +4552,6 @@ func gdestroy(gp *g) {
 	gp.paniconfault = false
 	gp._defer = nil // should be true already but just in case.
 	gp._panic = nil // non-nil for Goexit during panic. points at stack-allocated data.
-	gp.writebuf = nil
 	gp.waitreason = waitReasonZero
 	gp.param = nil
 	gp.labels = nil
@@ -5337,6 +5347,8 @@ func malg(stacksize int32) *g {
 	return newg
 }
 
+//NOTE:: this is called from asm_amd64.s
+
 // Create a new g running fn.
 // Put it on the queue of g's waiting to run.
 // The compiler turns a go statement into a call to this.
@@ -5445,7 +5457,6 @@ func newproc1(fn *funcval, callergp *g, callerpc uintptr, parked bool, waitreaso
 		pp.goidcache -= _GoidCacheBatch - 1
 		pp.goidcacheend = pp.goidcache + _GoidCacheBatch
 	}
-	// NOTE:: where we set the goid
 	newg.goid = pp.goidcache
 	casgstatus(newg, _Gdead, status)
 	pp.goidcache++
